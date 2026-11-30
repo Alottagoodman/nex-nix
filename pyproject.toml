@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nex-nix"
-version = "0.1.0"
-description = "Sovereign Nix Sub-Shell Hypervisor, PyPI Sanitizer & Binary Deployment Engine"
+version = "0.1.1"
+description = "Sovereign Nix Sub-Shell Hypervisor, Hermetic PyPI Sanitizer & Binary Deployment Engine"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT OR Apache-2.0" }
