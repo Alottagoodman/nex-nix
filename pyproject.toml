@@ -1,0 +1,51 @@
+[build-system]
+requires = ["setuptools>=61.0.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nex-nix"
+version = "0.1.0"
+description = "Sovereign Nix Sub-Shell Hypervisor, PyPI Sanitizer & Binary Deployment Engine"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT OR Apache-2.0" }
+authors = [
+    { name = "The Trinity", email = "inquiries@houseoflawpc.com" }
+]
+keywords = ["nix", "flakes", "pypi", "release", "sandbox", "subshell", "devshell", "deployment", "oidc", "audit"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development :: Build Tools",
+    "Topic :: System :: Systems Administration",
+    "Topic :: Security",
+]
+dependencies = [
+    "rich>=13.7.0",
+    "nex-init>=0.1.0",
+]
+
+[project.optional-dependencies]
+sandbox = [
+    "nex-box>=0.2.2",
+]
+all = [
+    "nex-box>=0.2.2",
+    "twine>=5.0.0",
+    "build>=1.2.0",
+]
+
+[project.scripts]
+nex-nix = "nex_nix:main"
+nexnix = "nex_nix:main"
+
+[tool.setuptools]
+py-modules = ["nex_nix"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["nex_nix_components", "nex_nix_components.*"]
