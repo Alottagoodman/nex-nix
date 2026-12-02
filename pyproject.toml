@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nex-nix"
-version = "0.1.1"
+version = "0.2.0"
 description = "Sovereign Nix Sub-Shell Hypervisor, Hermetic PyPI Sanitizer & Binary Deployment Engine"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -26,8 +26,13 @@ classifiers = [
 ]
 dependencies = [
     "rich>=13.7.0",
-    "nex-init>=0.1.0",
+    "nex-init>=0.2.0",
 ]
+
+[project.urls]
+Homepage = "https://pypi.org/project/nex-nix/"
+Repository = "https://github.com/mplepage1/nex-nix"
+Documentation = "https://pypi.org/project/nex-nix/"
 
 [project.optional-dependencies]
 sandbox = [

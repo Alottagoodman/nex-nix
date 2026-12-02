@@ -217,7 +217,6 @@ Add `nex-nix` directly to your master Nix Flake to expose it as a native system 
         
         nexNixScript = pkgs.writeShellScriptBin "nex-nix" ''
           set -euo pipefail
-          source "$HOME/.cache/nex_env/v2_master_venv/bin/activate"
           NEX_NIX_ROOT="$PWD/nex_nix"
           if [ -f "$NEX_NIX_ROOT/nex_nix.py" ]; then
             exec python3 "$NEX_NIX_ROOT/nex_nix.py" "$@"
@@ -225,6 +224,7 @@ Add `nex-nix` directly to your master Nix Flake to expose it as a native system 
             exec python3 -m nex_nix "$@"
           fi
         '';
+
       in
       {
         devShells = {

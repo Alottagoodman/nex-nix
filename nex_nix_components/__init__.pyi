@@ -3,10 +3,12 @@ from __future__ import annotations
 
 from .audit import NIX_STORE_REGEX as NIX_STORE_REGEX, audit_project as audit_project, audit_pyproject_toml as audit_pyproject_toml, check_git_status as check_git_status, scan_artifact_for_nix_leaks as scan_artifact_for_nix_leaks
 from .builder import build_package as build_package, get_sanitized_build_env as get_sanitized_build_env
+from .doctor import run_doctor as run_doctor
+from .oidc import generate_oidc_workflow as generate_oidc_workflow
 from .publisher import publish_pipeline as publish_pipeline
 from .sandbox import verify_package_in_scratch_env as verify_package_in_scratch_env
 from .store_deployer import deploy_binary_closure as deploy_binary_closure
 from .subshell import run_in_flake_profile as run_in_flake_profile, run_with_packages as run_with_packages
 
 def get_interface_hashes() -> dict[str, str]: ...
-__all__ = ['NIX_STORE_REGEX', 'audit', 'audit_project', 'audit_pyproject_toml', 'build_package', 'builder', 'check_git_status', 'deploy_binary_closure', 'get_interface_hashes', 'get_sanitized_build_env', 'publish_pipeline', 'publisher', 'run_in_flake_profile', 'run_with_packages', 'sandbox', 'scan_artifact_for_nix_leaks', 'store_deployer', 'subshell', 'verify_package_in_scratch_env']
+__all__ = ['NIX_STORE_REGEX', 'audit', 'audit_project', 'audit_pyproject_toml', 'build_package', 'builder', 'check_git_status', 'deploy_binary_closure', 'doctor', 'generate_oidc_workflow', 'get_interface_hashes', 'get_sanitized_build_env', 'oidc', 'publish_pipeline', 'publisher', 'run_doctor', 'run_in_flake_profile', 'run_with_packages', 'sandbox', 'scan_artifact_for_nix_leaks', 'store_deployer', 'subshell', 'verify_package_in_scratch_env']

@@ -1,18 +1,26 @@
 """
-nex_nix_components/audit.py - Pre-Flight Metadata, Git State & Nix-Store Leak Scanner.
+nex_nix_components/audit.py - Pre-Flight Metadata, Git State & Structural Nix-Store Leak Scanner.
 """
 from __future__ import annotations
 
+import platform
 import re
+import shutil
 import subprocess
-import zipfile
 import tarfile
+import tempfile
+import zipfile
 from pathlib import Path
 from rich.console import Console
 
 console = Console()
 
 NIX_STORE_REGEX = re.compile(rb"/nix/store/[a-z0-9]{32}-[a-zA-Z0-9_\-\.]+")
+_SCANNABLE_EXTS = (
+    ".py", ".so", ".dylib", ".pyd", ".dll", ".toml", ".txt", ".cfg", ".ini",
+    "METADATA", "WHEEL", "RECORD", "PKG-INFO",
+)
+_NATIVE_BINARY_EXTS = (".so", ".dylib", ".pyd", ".dll")
 
 
 def check_git_status(project_dir: Path, allow_dirty: bool = False) -> None:
@@ -48,36 +56,61 @@ def audit_pyproject_toml(project_dir: Path) -> dict:
         errors.append("Missing [project] 'readme'")
 
     if errors:
-        raise ValueError(f"pyproject.toml failed PEP 621 audit:\n - " + "\n - ".join(errors))
+        raise ValueError("pyproject.toml failed PEP 621 audit:\n - " + "\n - ".join(errors))
 
-    console.print(f"[bold green]✔ pyproject.toml PEP 621 specification verified.[/bold green]")
+    console.print("[bold green]✔ pyproject.toml PEP 621 specification verified.[/bold green]")
     return {"status": "PASSED"}
+
+
+def _inspect_native_binary_headers(binary_bytes: bytes, filename: str) -> list[str]:
+    """Runs structural Mach-O (otool) or ELF (readelf) RPATH/NEEDED inspection when available."""
+    sys_name = platform.system()
+    hits: list[str] = []
+    with tempfile.NamedTemporaryFile(suffix=Path(filename).suffix) as tmp:
+        tmp.write(binary_bytes)
+        tmp.flush()
+        cmds: list[list[str]] = []
+        if sys_name == "Darwin" and shutil.which("otool"):
+            cmds = [["otool", "-L", tmp.name], ["otool", "-l", tmp.name]]
+        elif sys_name == "Linux" and shutil.which("readelf"):
+            cmds = [["readelf", "-d", tmp.name]]
+        for cmd in cmds:
+            proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+            if proc.returncode == 0:
+                for m in NIX_STORE_REGEX.findall(proc.stdout.encode("utf-8", errors="ignore")):
+                    hits.append(m.decode("utf-8", errors="ignore"))
+    return sorted(set(hits))
 
 
 def scan_artifact_for_nix_leaks(artifact_path: Path) -> None:
     console.print(f"[dim]Scanning {artifact_path.name} for leaked Nix store paths...[/dim]")
-    leaks = []
+    leaks: list[tuple[str, list[str]]] = []
 
     if artifact_path.suffix == ".whl":
         with zipfile.ZipFile(artifact_path, "r") as zf:
             for info in zf.infolist():
-                if info.filename.endswith((".py", ".so", ".dylib", ".dist-info/METADATA")):
+                if info.filename.endswith(_SCANNABLE_EXTS) or "/bin/" in info.filename:
                     data = zf.read(info)
-                    matches = NIX_STORE_REGEX.findall(data)
-                    if matches:
-                        unique_leaks = sorted(set(m.decode("utf-8", errors="ignore") for m in matches))
-                        leaks.append((info.filename, unique_leaks))
+                    found = [m.decode("utf-8", errors="ignore") for m in NIX_STORE_REGEX.findall(data)]
+                    if info.filename.endswith(_NATIVE_BINARY_EXTS):
+                        found.extend(_inspect_native_binary_headers(data, info.filename))
+                    if found:
+                        leaks.append((info.filename, sorted(set(found))))
     elif artifact_path.suffix in (".gz", ".tgz") or artifact_path.name.endswith(".tar.gz"):
         with tarfile.open(artifact_path, "r:gz") as tf:
             for member in tf.getmembers():
-                if member.isfile() and member.name.endswith((".py", ".so", ".dylib", "PKG-INFO")):
+                if (member.issym() or member.islnk()) and NIX_STORE_REGEX.search(member.linkname.encode("utf-8", errors="ignore")):
+                    leaks.append((f"{member.name} (symlink)", [member.linkname]))
+                    continue
+                if member.isfile() and member.name.endswith(_SCANNABLE_EXTS):
                     f = tf.extractfile(member)
                     if f:
                         data = f.read()
-                        matches = NIX_STORE_REGEX.findall(data)
-                        if matches:
-                            unique_leaks = sorted(set(m.decode("utf-8", errors="ignore") for m in matches))
-                            leaks.append((member.name, unique_leaks))
+                        found = [m.decode("utf-8", errors="ignore") for m in NIX_STORE_REGEX.findall(data)]
+                        if member.name.endswith(_NATIVE_BINARY_EXTS):
+                            found.extend(_inspect_native_binary_headers(data, member.name))
+                        if found:
+                            leaks.append((member.name, sorted(set(found))))
 
     if leaks:
         console.print(f"[bold red]❌ CRITICAL FAILURE: Found /nix/store references inside {artifact_path.name}![/bold red]")
@@ -85,7 +118,7 @@ def scan_artifact_for_nix_leaks(artifact_path: Path) -> None:
             console.print(f"   File: [cyan]{fname}[/cyan]")
             for p in paths[:3]:
                 console.print(f"     └── [red]{p}[/red]")
-        raise RuntimeError(f"Hermeticity violation: {artifact_path.name} contains hardcoded Nix store paths. Wheel will fail on non-Nix hosts.")
+        raise RuntimeError(f"Hermeticity violation: {artifact_path.name} contains hardcoded Nix store paths.")
 
     console.print(f"[bold green]✔ Zero Nix store contamination detected in {artifact_path.name}[/bold green]")
 

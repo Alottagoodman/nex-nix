@@ -14,11 +14,46 @@ from .audit import scan_artifact_for_nix_leaks
 
 console = Console()
 
+_EXACT_POLLUTED_VARS = {
+    "CFLAGS",
+    "CXXFLAGS",
+    "CPPFLAGS",
+    "LDFLAGS",
+    "PKG_CONFIG_PATH",
+    "PKG_CONFIG_PATH_FOR_TARGET",
+    "LD_LIBRARY_PATH",
+    "DYLD_LIBRARY_PATH",
+    "DYLD_FALLBACK_LIBRARY_PATH",
+    "CC",
+    "CXX",
+    "AR",
+    "LD",
+    "RANLIB",
+    "NM",
+    "STRIP",
+    "OBJDUMP",
+    "PYTHONPATH",
+    "PYTHONHOME",
+    "NUITKA_PYTHON",
+    "UV_PROJECT_ENVIRONMENT",
+    "CONFIG_SHELL",
+    "SHELLHOOK",
+}
+
 
 def get_sanitized_build_env() -> dict[str, str]:
-    env = dict(os.environ)
-    for var in ["NIX_CFLAGS_COMPILE", "NIX_LDFLAGS", "NIX_ENFORCE_PURITY"]:
-        env.pop(var, None)
+    env: dict[str, str] = {}
+    for k, v in os.environ.items():
+        if k.startswith("NIX_") or k in _EXACT_POLLUTED_VARS:
+            continue
+        env[k] = v
+
+    # Strip any /nix/store segments from PATH while preserving system/uv/python tools
+    if "PATH" in env:
+        clean_parts = [p for p in env["PATH"].split(os.pathsep) if "/nix/store/" not in p]
+        if clean_parts:
+            env["PATH"] = os.pathsep.join(clean_parts)
+
     env["PYTHONNOUSERSITE"] = "1"
     env["PIP_NO_BUILD_ISOLATION"] = "0"
     return env
@@ -41,7 +76,7 @@ def build_package(project_dir: Path, clean: bool = False) -> list[Path]:
         cmd = [sys.executable, "-m", "build", "--outdir", str(dist_dir)]
         builder_name = "python -m build"
 
-    console.print(f"[bold cyan]🔨 Building package artifacts via {builder_name}...[/bold cyan]")
+    console.print(f"[bold cyan]🔨 Building package artifacts via {builder_name} (Nix-sanitized env)...[/bold cyan]")
     proc = subprocess.run(cmd, cwd=str(project_dir), env=env, capture_output=True, text=True)
 
     if proc.returncode != 0:
